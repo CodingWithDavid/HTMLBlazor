@@ -1,0 +1,120 @@
+@page "/dropdown"
+
+<PageTitle>DropDown</PageTitle>
+
+<h1>DropDown</h1>
+
+<div class="dropdown-wrapper" @onfocusout="OnFocusOut" tabindex="-1">
+    <button class="btn btn-primary dropdown-toggle" @onclick="ToggleMenu" @onclick:stopPropagation="true">
+        Select an Option
+    </button>
+
+    @if (isMenuOpen)
+    {
+        <div class="dropdown-menu show">
+            <button class="dropdown-item" @onmousedown="OnItemMouseDown" @onclick="@(() => SelectItem("Option 1"))">Option 1</button>
+            <button class="dropdown-item" @onmousedown="OnItemMouseDown" @onclick="@(() => SelectItem("Option 2"))">Option 2</button>
+            <button class="dropdown-item" @onmousedown="OnItemMouseDown" @onclick="@(() => SelectItem("Option 3"))">Option 3</button>
+        </div>
+    }
+</div>
+
+<label class="selection-label mt-3">
+    Current Selection: <strong>@(string.IsNullOrEmpty(selectedItem) ? "None" : selectedItem)</strong>
+</label>
+
+<style>
+    .dropdown-wrapper {
+        position: relative;
+        display: inline-block;
+    }
+
+    .dropdown-toggle {
+        cursor: pointer;
+    }
+
+    .dropdown-toggle::after {
+        display: inline-block;
+        margin-left: 0.5em;
+        vertical-align: middle;
+        content: "";
+        border-top: 0.3em solid;
+        border-right: 0.3em solid transparent;
+        border-bottom: 0;
+        border-left: 0.3em solid transparent;
+    }
+
+    .dropdown-menu {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 1000;
+        min-width: 160px;
+        padding: 0.5rem 0;
+        margin: 0.125rem 0 0;
+        background-color: #fff;
+        border: 1px solid rgba(0, 0, 0, 0.15);
+        border-radius: 0.25rem;
+        box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.175);
+    }
+
+    .dropdown-item {
+        display: block;
+        width: 100%;
+        padding: 0.5rem 1rem;
+        clear: both;
+        font-weight: 400;
+        color: #212529;
+        text-align: inherit;
+        background-color: transparent;
+        border: 0;
+        cursor: pointer;
+    }
+
+    .dropdown-item:hover {
+        background-color: #f8f9fa;
+    }
+
+    .selection-label {
+        display: block;
+        font-size: 1rem;
+        color: #495057;
+    }
+</style>
+
+@code {
+    private bool isMenuOpen = false;
+    private string? selectedItem;
+    private bool isClickingItem = false;
+
+    private void ToggleMenu()
+    {
+        isMenuOpen = !isMenuOpen;
+    }
+
+    private void CloseMenu()
+    {
+        isMenuOpen = false;
+    }
+
+    private void SelectItem(string item)
+    {
+        selectedItem = item;
+        isClickingItem = false;
+        CloseMenu();
+    }
+
+    private void OnItemMouseDown()
+    {
+        isClickingItem = true;
+    }
+
+    private async Task OnFocusOut()
+    {
+        await Task.Delay(100);
+        if (!isClickingItem)
+        {
+            CloseMenu();
+        }
+    }
+}

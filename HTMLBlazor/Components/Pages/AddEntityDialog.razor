@@ -1,0 +1,366 @@
+@page "/add-entity-dialog"
+@using System.Reflection
+@using System.ComponentModel.DataAnnotations
+@using HTMLBlazor.Models
+@typeparam TEntity where TEntity : class, new()
+
+<PageTitle>Add Entity Dialog</PageTitle>
+
+<h1>Add Entity Dialog</h1>
+
+<button class="btn btn-primary" @onclick="OpenDialog">Add New @(typeof(TEntity).Name)</button>
+
+@if (_isDialogOpen)
+{
+    <div class="dialog-overlay" @onclick="CloseDialog">
+        <div class="dialog-container" @onclick:stopPropagation="true">
+            <div class="dialog-header">
+                <h3>Add @(typeof(TEntity).Name)</h3>
+            </div>
+            <div class="dialog-content">
+                <EditForm Model="_entity" OnValidSubmit="HandleValidSubmit">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary />
+
+                    <div class="form-grid">
+                        @foreach (var property in GetEditableProperties())
+                        {
+                            <div class="form-group">
+                                <label class="form-label" for="@property.Name">@GetDisplayName(property)</label>
+                                @RenderInput(property)
+                                @if (_validationErrors.TryGetValue(property.Name, out var error))
+                                {
+                                    <div class="text-danger small">@error</div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="dialog-actions">
+                        <button type="button" class="btn btn-secondary" @onclick="CloseDialog">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_savedEntity is not null)
+{
+    <div class="alert alert-success mt-3">
+        <h4>Saved Entity:</h4>
+        <ul>
+            @foreach (var property in typeof(TEntity).GetProperties())
+            {
+                <li><strong>@property.Name:</strong> @property.GetValue(_savedEntity)</li>
+            }
+        </ul>
+    </div>
+}
+
+<style>
+    .dialog-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background-color: rgba(0, 0, 0, 0.5);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+    }
+
+    .dialog-container {
+        background-color: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        min-width: 600px;
+        max-width: 800px;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+
+    .dialog-header {
+        border-bottom: 1px solid #dee2e6;
+        padding-bottom: 10px;
+        margin-bottom: 15px;
+    }
+
+    .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 20px;
+        padding-top: 15px;
+        border-top: 1px solid #dee2e6;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+    }
+
+    .form-group {
+        margin-bottom: 0;
+    }
+
+    .form-label {
+        font-weight: 500;
+    }
+</style>
+
+@code {
+    private bool _isDialogOpen;
+    private TEntity _entity = new();
+    private TEntity? _savedEntity;
+    private Dictionary<string, string> _validationErrors = new();
+    private Dictionary<string, object?> _propertyValues = new();
+
+    [Parameter]
+    public EventCallback<TEntity> OnEntitySaved { get; set; }
+
+    private void OpenDialog()
+    {
+        _entity = new TEntity();
+        _validationErrors.Clear();
+        _propertyValues.Clear();
+        InitializePropertyValues();
+        _isDialogOpen = true;
+    }
+
+    private void CloseDialog()
+    {
+        _isDialogOpen = false;
+    }
+
+    private void InitializePropertyValues()
+    {
+        foreach (var property in GetEditableProperties())
+        {
+            _propertyValues[property.Name] = property.GetValue(_entity);
+        }
+    }
+
+    private IEnumerable<PropertyInfo> GetEditableProperties()
+    {
+        return typeof(TEntity).GetProperties()
+            .Where(p => p.CanRead && p.CanWrite && p.Name != "Id");
+    }
+
+    private string GetDisplayName(PropertyInfo property)
+    {
+        var displayAttr = property.GetCustomAttribute<DisplayAttribute>();
+        if (displayAttr?.Name is not null)
+            return displayAttr.Name;
+
+        // Convert PascalCase to Title Case
+        return System.Text.RegularExpressions.Regex.Replace(
+            property.Name, 
+            "([a-z])([A-Z])", 
+            "$1 $2");
+    }
+
+    private RenderFragment RenderInput(PropertyInfo property) => builder =>
+    {
+        var propertyType = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+        var isNullable = Nullable.GetUnderlyingType(property.PropertyType) is not null;
+
+        if (propertyType == typeof(string))
+        {
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", GetInputType(property));
+            builder.AddAttribute(2, "class", "form-control");
+            builder.AddAttribute(3, "id", property.Name);
+            builder.AddAttribute(4, "value", property.GetValue(_entity)?.ToString() ?? "");
+            builder.AddAttribute(5, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                SetPropertyValue(property, e.Value?.ToString())));
+            builder.CloseElement();
+        }
+        else if (propertyType == typeof(int) || propertyType == typeof(long))
+        {
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", "number");
+            builder.AddAttribute(2, "class", "form-control");
+            builder.AddAttribute(3, "id", property.Name);
+            builder.AddAttribute(4, "value", property.GetValue(_entity)?.ToString() ?? "0");
+            builder.AddAttribute(5, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                SetNumericValue(property, e.Value?.ToString(), propertyType)));
+            builder.CloseElement();
+        }
+        else if (propertyType == typeof(decimal) || propertyType == typeof(double) || propertyType == typeof(float))
+        {
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", "number");
+            builder.AddAttribute(2, "step", "0.01");
+            builder.AddAttribute(3, "class", "form-control");
+            builder.AddAttribute(4, "id", property.Name);
+            builder.AddAttribute(5, "value", property.GetValue(_entity)?.ToString() ?? "0");
+            builder.AddAttribute(6, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                SetNumericValue(property, e.Value?.ToString(), propertyType)));
+            builder.CloseElement();
+        }
+        else if (propertyType == typeof(DateTime) || propertyType == typeof(DateOnly))
+        {
+            var dateValue = property.GetValue(_entity);
+            var formattedDate = dateValue switch
+            {
+                DateTime dt => dt == DateTime.MinValue ? "" : dt.ToString("yyyy-MM-dd"),
+                DateOnly d => d == DateOnly.MinValue ? "" : d.ToString("yyyy-MM-dd"),
+                _ => ""
+            };
+
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", "date");
+            builder.AddAttribute(2, "class", "form-control");
+            builder.AddAttribute(3, "id", property.Name);
+            builder.AddAttribute(4, "value", formattedDate);
+            builder.AddAttribute(5, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                SetDateValue(property, e.Value?.ToString(), propertyType)));
+            builder.CloseElement();
+        }
+        else if (propertyType == typeof(bool))
+        {
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "form-check");
+            
+            builder.OpenElement(2, "input");
+            builder.AddAttribute(3, "type", "checkbox");
+            builder.AddAttribute(4, "class", "form-check-input");
+            builder.AddAttribute(5, "id", property.Name);
+            builder.AddAttribute(6, "checked", (bool)(property.GetValue(_entity) ?? false));
+            builder.AddAttribute(7, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                property.SetValue(_entity, e.Value)));
+            builder.CloseElement();
+            
+            builder.CloseElement();
+        }
+        else if (propertyType.IsEnum)
+        {
+            builder.OpenElement(0, "select");
+            builder.AddAttribute(1, "class", "form-select");
+            builder.AddAttribute(2, "id", property.Name);
+            builder.AddAttribute(3, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+            {
+                if (Enum.TryParse(propertyType, e.Value?.ToString(), out var enumValue))
+                    property.SetValue(_entity, enumValue);
+            }));
+
+            foreach (var enumValue in Enum.GetValues(propertyType))
+            {
+                builder.OpenElement(4, "option");
+                builder.AddAttribute(5, "value", enumValue.ToString());
+                builder.AddAttribute(6, "selected", property.GetValue(_entity)?.Equals(enumValue) ?? false);
+                builder.AddContent(7, enumValue.ToString());
+                builder.CloseElement();
+            }
+
+            builder.CloseElement();
+        }
+        else
+        {
+            // Fallback to text input
+            builder.OpenElement(0, "input");
+            builder.AddAttribute(1, "type", "text");
+            builder.AddAttribute(2, "class", "form-control");
+            builder.AddAttribute(3, "id", property.Name);
+            builder.AddAttribute(4, "value", property.GetValue(_entity)?.ToString() ?? "");
+            builder.AddAttribute(5, "onchange", EventCallback.Factory.Create<ChangeEventArgs>(this, e =>
+                SetPropertyValue(property, e.Value?.ToString())));
+            builder.CloseElement();
+        }
+    };
+
+    private string GetInputType(PropertyInfo property)
+    {
+        var name = property.Name.ToLowerInvariant();
+        if (name.Contains("email")) return "email";
+        if (name.Contains("phone")) return "tel";
+        if (name.Contains("password")) return "password";
+        if (name.Contains("url") || name.Contains("website")) return "url";
+        return "text";
+    }
+
+    private void SetPropertyValue(PropertyInfo property, string? value)
+    {
+        _validationErrors.Remove(property.Name);
+        property.SetValue(_entity, value);
+    }
+
+    private void SetNumericValue(PropertyInfo property, string? value, Type targetType)
+    {
+        _validationErrors.Remove(property.Name);
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            property.SetValue(_entity, GetDefaultValue(targetType));
+            return;
+        }
+
+        try
+        {
+            object? convertedValue = targetType switch
+            {
+                Type t when t == typeof(int) => int.Parse(value),
+                Type t when t == typeof(long) => long.Parse(value),
+                Type t when t == typeof(decimal) => decimal.Parse(value),
+                Type t when t == typeof(double) => double.Parse(value),
+                Type t when t == typeof(float) => float.Parse(value),
+                _ => null
+            };
+
+            if (convertedValue is not null)
+                property.SetValue(_entity, convertedValue);
+        }
+        catch (FormatException)
+        {
+            _validationErrors[property.Name] = $"Invalid {targetType.Name} format";
+        }
+        catch (OverflowException)
+        {
+            _validationErrors[property.Name] = $"Value is out of range for {targetType.Name}";
+        }
+    }
+
+    private void SetDateValue(PropertyInfo property, string? value, Type targetType)
+    {
+        _validationErrors.Remove(property.Name);
+
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            property.SetValue(_entity, GetDefaultValue(targetType));
+            return;
+        }
+
+        if (DateTime.TryParse(value, out var dateTime))
+        {
+            if (targetType == typeof(DateOnly))
+                property.SetValue(_entity, DateOnly.FromDateTime(dateTime));
+            else
+                property.SetValue(_entity, dateTime);
+        }
+        else
+        {
+            _validationErrors[property.Name] = "Invalid date format";
+        }
+    }
+
+    private object? GetDefaultValue(Type type)
+    {
+        return type.IsValueType ? Activator.CreateInstance(type) : null;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (_validationErrors.Count > 0)
+            return;
+
+        _savedEntity = _entity;
+        await OnEntitySaved.InvokeAsync(_entity);
+        CloseDialog();
+    }
+}

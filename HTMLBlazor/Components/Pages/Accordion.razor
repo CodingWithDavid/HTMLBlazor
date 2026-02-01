@@ -1,0 +1,50 @@
+﻿@page "/accordion"
+
+<h3>Accordion</h3>
+
+<section class="ui-accordion" aria-label="FAQ">
+    <div class="ui-accordion__item">
+        <button type="button"
+                class="ui-accordion__summary"
+                id="accordion-header-1"
+                aria-expanded="@(_openItemId == 1)"
+                aria-controls="accordion-panel-1"
+                @onclick="() => ToggleItem(1)">
+            Question 1
+        </button>
+        <div class="ui-accordion__panel @(_openItemId == 1 ? "ui-accordion__panel--open" : "")"
+             id="accordion-panel-1"
+             role="region"
+             aria-labelledby="accordion-header-1"
+             hidden="@(_openItemId != 1)">
+            <p>Answer 1</p>
+        </div>
+    </div>
+
+    <div class="ui-accordion__item">
+        <button type="button"
+                class="ui-accordion__summary"
+                id="accordion-header-2"
+                aria-expanded="@(_openItemId == 2)"
+                aria-controls="accordion-panel-2"
+                @onclick="() => ToggleItem(2)">
+            Question 2
+        </button>
+        <div class="ui-accordion__panel @(_openItemId == 2 ? "ui-accordion__panel--open" : "")"
+             id="accordion-panel-2"
+             role="region"
+             aria-labelledby="accordion-header-2"
+             hidden="@(_openItemId != 2)">
+            <p>Answer 2</p>
+        </div>
+    </div>
+</section>
+
+@code {
+    private int? _openItemId = null;
+
+    private void ToggleItem(int itemId)
+    {
+        _openItemId = _openItemId == itemId ? null : itemId;
+    }
+}

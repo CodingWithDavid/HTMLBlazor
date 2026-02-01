@@ -1,0 +1,105 @@
+@page "/toast"
+
+<h1>Toast</h1>
+
+<div class="toast-controls">
+    <button class="btn btn-success" @onclick="ShowSuccessToast">
+        Show Success
+    </button>
+    <button class="btn btn-danger" @onclick="ShowErrorToast">
+        Show Error
+    </button>
+    <button class="btn btn-warning" @onclick="ShowWarningToast">
+        Show Warning
+    </button>
+    <button class="btn btn-info" @onclick="ShowInfoToast">
+        Show Info
+    </button>
+</div>
+
+<div class="toast-container" role="region" aria-label="Notifications" aria-live="polite" aria-atomic="true">
+    @foreach (var toast in _toasts)
+    {
+        <div class="toast toast-@toast.Type.ToString().ToLower()" 
+             role="alert" 
+             aria-live="@(toast.Type == ToastType.Error ? "assertive" : "polite")"
+             aria-atomic="true">
+            <div class="toast-header">
+                <strong class="toast-title">@GetToastTitle(toast.Type)</strong>
+                <button type="button" 
+                        class="toast-close" 
+                        aria-label="Close notification"
+                        @onclick="() => DismissToast(toast.Id)">
+                    ×
+                </button>
+            </div>
+            <div class="toast-body">
+                @toast.Message
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private List<ToastItem> _toasts = new();
+    private int _toastIdCounter = 0;
+
+    private enum ToastType
+    {
+        Success,
+        Error,
+        Warning,
+        Info
+    }
+
+    private class ToastItem
+    {
+        public int Id { get; set; }
+        public ToastType Type { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
+    private void ShowSuccessToast() => ShowToast(ToastType.Success, "Operation completed successfully!");
+    private void ShowErrorToast() => ShowToast(ToastType.Error, "An error occurred.");
+    private void ShowWarningToast() => ShowToast(ToastType.Warning, "Please review your input.");
+    private void ShowInfoToast() => ShowToast(ToastType.Info, "Here is some information.");
+
+    private void ShowToast(ToastType type, string message)
+    {
+        var toast = new ToastItem
+        {
+            Id = ++_toastIdCounter,
+            Type = type,
+            Message = message
+        };
+
+        _toasts.Add(toast);
+
+        _ = AutoDismissToast(toast.Id);
+    }
+
+    private async Task AutoDismissToast(int toastId)
+    {
+        await Task.Delay(5000);
+        DismissToast(toastId);
+    }
+
+    private void DismissToast(int toastId)
+    {
+        var toast = _toasts.FirstOrDefault(t => t.Id == toastId);
+        if (toast != null)
+        {
+            _toasts.Remove(toast);
+            StateHasChanged();
+        }
+    }
+
+    private string GetToastTitle(ToastType type) => type switch
+    {
+        ToastType.Success => "Success",
+        ToastType.Error => "Error",
+        ToastType.Warning => "Warning",
+        ToastType.Info => "Information",
+        _ => "Notification"
+    };
+}

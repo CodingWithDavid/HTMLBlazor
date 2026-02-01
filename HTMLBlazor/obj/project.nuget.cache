@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "dgSpecHash": "Tlar8asl7pY=",
+  "success": true,
+  "projectFilePath": "D:\\InitialSandbox\\HTMLBlazor\\HTMLBlazor\\HTMLBlazor.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Trader\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.2\\microsoft.aspnetcore.app.internal.assets.10.0.2.nupkg.sha512"
+  ],
+  "logs": []
+}
